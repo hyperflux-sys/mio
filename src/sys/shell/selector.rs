@@ -39,6 +39,27 @@ cfg_os_ext! {
     }
 }
 
+#[cfg(target_os = "fluxos")]
+cfg_io_source! {
+    use std::os::fluxos::net::Pollable;
+
+    use crate::{Interest, Token};
+
+    impl Selector {
+        pub fn register(&self, _: &impl Pollable, _: Token, _: Interest) -> io::Result<()> {
+            os_required!();
+        }
+
+        pub fn reregister(&self, _: &impl Pollable, _: Token, _: Interest) -> io::Result<()> {
+            os_required!();
+        }
+
+        pub fn deregister(&self, _: &impl Pollable) -> io::Result<()> {
+            os_required!();
+        }
+    }
+}
+
 #[cfg(target_os = "wasi")]
 cfg_any_os_ext! {
     use crate::{Interest, Token};

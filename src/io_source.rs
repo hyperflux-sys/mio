@@ -217,6 +217,42 @@ where
     }
 }
 
+#[cfg(target_os = "fluxos")]
+impl<T> event::Source for IoSource<T>
+where
+    T: std::os::fluxos::net::Pollable,
+{
+    fn register(
+        &mut self,
+        registry: &Registry,
+        token: Token,
+        interests: Interest,
+    ) -> io::Result<()> {
+        #[cfg(debug_assertions)]
+        self.selector_id.associate(registry)?;
+        registry.selector().register(&self.inner, token, interests)
+    }
+
+    fn reregister(
+        &mut self,
+        registry: &Registry,
+        token: Token,
+        interests: Interest,
+    ) -> io::Result<()> {
+        #[cfg(debug_assertions)]
+        self.selector_id.check_association(registry)?;
+        registry
+            .selector()
+            .reregister(&self.inner, token, interests)
+    }
+
+    fn deregister(&mut self, registry: &Registry) -> io::Result<()> {
+        #[cfg(debug_assertions)]
+        self.selector_id.remove_association(registry)?;
+        registry.selector().deregister(&self.inner)
+    }
+}
+
 impl<T> fmt::Debug for IoSource<T>
 where
     T: fmt::Debug,
