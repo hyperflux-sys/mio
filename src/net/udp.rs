@@ -623,6 +623,23 @@ impl UdpSocket {
     }
 }
 
+// There is no UDP on FluxOS yet, so nobody has a socket.
+#[cfg(target_os = "fluxos")]
+impl event::Source for UdpSocket {
+    fn register(&mut self, _: &Registry, _: Token, _: Interest) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn reregister(&mut self, _: &Registry, _: Token, _: Interest) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn deregister(&mut self, _: &Registry) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+#[cfg(not(target_os = "fluxos"))]
 impl event::Source for UdpSocket {
     fn register(
         &mut self,
@@ -761,6 +778,7 @@ impl From<OwnedSocket> for UdpSocket {
     }
 }
 
+#[cfg(not(target_os = "fluxos"))]
 impl From<UdpSocket> for net::UdpSocket {
     fn from(socket: UdpSocket) -> Self {
         // Safety: This is safe since we are extracting the raw fd from a well-constructed
@@ -776,5 +794,12 @@ impl From<UdpSocket> for net::UdpSocket {
                 net::UdpSocket::from_raw_socket(socket.into_raw_socket())
             }
         }
+    }
+}
+
+#[cfg(target_os = "fluxos")]
+impl From<UdpSocket> for net::UdpSocket {
+    fn from(socket: UdpSocket) -> Self {
+        socket.inner.into_inner()
     }
 }

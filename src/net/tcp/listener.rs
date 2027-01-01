@@ -19,7 +19,7 @@ use crate::net::TcpStream;
     all(target_os = "wasi", not(target_env = "p1"))
 ))]
 use crate::sys::tcp::set_reuseaddr;
-#[cfg(not(all(target_os = "wasi", target_env = "p1")))]
+#[cfg(not(any(target_os = "fluxos", all(target_os = "wasi", target_env = "p1"))))]
 use crate::sys::tcp::{bind, listen, new_for_addr};
 use crate::{event, sys, Interest, Registry, Token};
 
@@ -65,6 +65,19 @@ impl TcpListener {
     /// 4. Calls `listen` on the socket to prepare it to receive new connections.
     #[cfg(not(all(target_os = "wasi", target_env = "p1")))]
     pub fn bind(addr: SocketAddr) -> io::Result<TcpListener> {
+        #[cfg(target_os = "fluxos")]
+        {
+            let listener = net::TcpListener::bind(addr)?;
+            listener.set_nonblocking(true)?;
+            Ok(TcpListener::from_std(listener))
+        }
+
+        #[cfg(not(target_os = "fluxos"))]
+        Self::bind_socket(addr)
+    }
+
+    #[cfg(not(any(target_os = "fluxos", all(target_os = "wasi", target_env = "p1"))))]
+    fn bind_socket(addr: SocketAddr) -> io::Result<TcpListener> {
         let socket = new_for_addr(addr)?;
         #[cfg(any(unix, target_os = "hermit", target_os = "wasi"))]
         let listener = unsafe { TcpListener::from_raw_fd(socket) };
@@ -291,6 +304,7 @@ impl From<OwnedSocket> for TcpListener {
     }
 }
 
+#[cfg(not(target_os = "fluxos"))]
 impl From<TcpListener> for net::TcpListener {
     fn from(listener: TcpListener) -> Self {
         // Safety: This is safe since we are extracting the raw fd from a well-constructed
@@ -306,5 +320,20 @@ impl From<TcpListener> for net::TcpListener {
                 net::TcpListener::from_raw_socket(listener.into_raw_socket())
             }
         }
+    }
+}
+
+#[cfg(target_os = "fluxos")]
+impl From<TcpListener> for net::TcpListener {
+    fn from(listener: TcpListener) -> Self {
+        listener.inner.into_inner()
+    }
+}
+
+/// There is no raw type on FluxOS with which another crate could get to the listener.
+#[cfg(target_os = "fluxos")]
+impl AsRef<net::TcpListener> for TcpListener {
+    fn as_ref(&self) -> &net::TcpListener {
+        &self.inner
     }
 }

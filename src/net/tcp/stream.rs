@@ -13,7 +13,7 @@ use std::os::windows::io::{
 };
 
 use crate::io_source::IoSource;
-#[cfg(not(all(target_os = "wasi", target_env = "p1")))]
+#[cfg(not(any(target_os = "fluxos", all(target_os = "wasi", target_env = "p1"))))]
 use crate::sys::tcp::{connect, new_for_addr};
 use crate::{event, Interest, Registry, Token};
 
@@ -89,6 +89,22 @@ impl TcpStream {
     /// [write interest]: Interest::WRITABLE
     #[cfg(not(all(target_os = "wasi", target_env = "p1")))]
     pub fn connect(addr: SocketAddr) -> io::Result<TcpStream> {
+        #[cfg(target_os = "fluxos")]
+        {
+            use std::os::fluxos::net::TcpStreamExt;
+
+            let stream = net::TcpStream::unconnected();
+            stream.set_nonblocking(true)?;
+            stream.start_connect(&addr)?;
+            Ok(TcpStream::from_std(stream))
+        }
+
+        #[cfg(not(target_os = "fluxos"))]
+        Self::connect_socket(addr)
+    }
+
+    #[cfg(not(any(target_os = "fluxos", all(target_os = "wasi", target_env = "p1"))))]
+    fn connect_socket(addr: SocketAddr) -> io::Result<TcpStream> {
         let socket = new_for_addr(addr)?;
         #[cfg(any(unix, target_os = "hermit", target_os = "wasi"))]
         let stream = unsafe { TcpStream::from_raw_fd(socket) };
@@ -462,6 +478,7 @@ impl From<OwnedSocket> for TcpStream {
     }
 }
 
+#[cfg(not(target_os = "fluxos"))]
 impl From<TcpStream> for net::TcpStream {
     fn from(stream: TcpStream) -> Self {
         // Safety: This is safe since we are extracting the raw fd from a well-constructed
@@ -477,5 +494,20 @@ impl From<TcpStream> for net::TcpStream {
                 net::TcpStream::from_raw_socket(stream.into_raw_socket())
             }
         }
+    }
+}
+
+#[cfg(target_os = "fluxos")]
+impl From<TcpStream> for net::TcpStream {
+    fn from(stream: TcpStream) -> Self {
+        stream.inner.into_inner()
+    }
+}
+
+/// There is no raw type on FluxOS with which another crate could get to the stream.
+#[cfg(target_os = "fluxos")]
+impl AsRef<net::TcpStream> for TcpStream {
+    fn as_ref(&self) -> &net::TcpStream {
+        &self.inner
     }
 }

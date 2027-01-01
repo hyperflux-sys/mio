@@ -14,6 +14,7 @@
 //! * `Waker`: see [`crate::Waker`].
 
 cfg_os_poll! {
+    #[cfg_attr(target_os = "fluxos", allow(unused_macros))]
     macro_rules! debug_detail {
         (
             $type: ident ($event_type: ty), $test: path,
@@ -71,6 +72,12 @@ cfg_os_poll! {
 cfg_os_poll! {
     mod wasip1;
     pub(crate) use self::wasip1::*;
+}
+
+#[cfg(target_os = "fluxos")]
+cfg_os_poll! {
+    mod fluxos;
+    pub(crate) use self::fluxos::*;
 }
 
 cfg_not_os_poll! {
